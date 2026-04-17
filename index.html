@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CSSI — Motorsports Focus Map</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f5f5f0;padding:2rem 1rem;min-height:100vh}
+.app{max-width:860px;margin:0 auto;background:#fff;border-radius:16px;padding:2rem;border:0.5px solid #ddd}
+h1{font-size:18px;font-weight:500;color:#1a1a1a;margin-bottom:0.25rem}
+.subtitle{font-size:13px;color:#888;margin-bottom:1.25rem}
+.legend{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:1rem;min-height:22px}
+.leg-item{display:flex;align-items:center;gap:5px;font-size:12px;color:#555;transition:opacity .4s}
+.leg-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.leg-diamond{width:11px;height:11px;background:#E24B4A;transform:rotate(45deg);flex-shrink:0}
+.map-wrap{position:relative;width:100%;padding-bottom:72%;border:0.5px solid #ddd;border-radius:12px;background:#fff;margin-bottom:0.75rem;touch-action:none}
+.map-inner{position:absolute;inset:0;border-radius:12px;overflow:hidden}
+.axis-label{position:absolute;font-size:11px;color:#999;font-weight:500;text-transform:uppercase;letter-spacing:.05em;pointer-events:none;text-align:center;line-height:1.3}
+.ax-left{left:8px;top:50%;transform:translateY(-50%) rotate(-90deg);transform-origin:center center;width:130px;margin-left:-52px}
+.ax-right{right:8px;top:50%;transform:translateY(-50%) rotate(90deg);transform-origin:center center;width:130px;margin-right:-52px}
+.ax-top{top:8px;left:50%;transform:translateX(-50%);width:210px}
+.ax-bottom{bottom:8px;left:50%;transform:translateX(-50%);width:210px}
+.axis-line-h{position:absolute;left:5%;right:5%;top:50%;height:0.5px;background:#e5e5e5;pointer-events:none}
+.axis-line-v{position:absolute;top:5%;bottom:5%;left:50%;width:0.5px;background:#e5e5e5;pointer-events:none}
+.team-dot{position:absolute;transform:translate(-50%,-50%);cursor:pointer;z-index:2;opacity:0;transition:opacity .5s}
+.team-dot.visible{opacity:1}
+.dot-circle{width:14px;height:14px;border-radius:50%;border:2px solid #fff;transition:transform .15s;margin:0 auto}
+.team-dot:hover .dot-circle{transform:scale(1.4)}
+.dot-label{font-size:11px;font-weight:500;white-space:nowrap;margin-top:3px;text-align:center}
+.rhbssi-dot{position:absolute;transform:translate(-50%,-50%);cursor:grab;z-index:10;user-select:none;-webkit-user-select:none}
+.rhbssi-dot:active{cursor:grabbing}
+.diamond{width:18px;height:18px;background:#E24B4A;transform:rotate(45deg);border:2px solid #fff;transition:transform .15s;margin:0 auto}
+.rhbssi-dot:hover .diamond{transform:rotate(45deg) scale(1.3)}
+.rhbssi-label{font-size:11px;font-weight:500;white-space:nowrap;margin-top:6px;text-align:center;color:#E24B4A}
+.tooltip{position:absolute;z-index:100;background:#fff;border:0.5px solid #ccc;border-radius:12px;padding:10px 12px;width:230px;pointer-events:none;display:none;box-shadow:0 2px 12px rgba(0,0,0,0.08)}
+.tt-name{font-size:12px;font-weight:500;margin-bottom:5px}
+.tt-text{font-size:12px;color:#666;line-height:1.55}
+.controls{display:flex;align-items:center;gap:10px;margin-bottom:1rem;flex-wrap:wrap}
+.btn{font-size:13px;padding:7px 16px;border-radius:8px;border:0.5px solid #ccc;background:transparent;color:#1a1a1a;cursor:pointer}
+.btn:hover{background:#f5f5f0}
+.btn:disabled{opacity:0.35;cursor:default}
+.btn-primary{background:#f5f5f0;border-color:#bbb;font-weight:500}
+.counter{font-size:12px;color:#888;margin-left:4px}
+.hint{font-size:12px;color:#888;font-style:italic;margin-bottom:0.75rem}
+.axis-note{font-size:11px;color:#aaa;font-style:italic;margin-top:0.5rem}
+.reset-btn{font-size:12px;padding:5px 12px;border-radius:8px;border:0.5px solid #ddd;background:transparent;color:#aaa;cursor:pointer;margin-left:auto}
+.reset-btn:hover{background:#f5f5f0}
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>CSSI — Motorsports Focus Map</h1>
+  <div class="subtitle">Clemson Sports Science Institute · Strategic Proposal Comparison</div>
+
+  <div class="legend" id="legend">
+    <div class="leg-item">
+      <div class="leg-diamond"></div>
+      <span style="color:#E24B4A;font-weight:500">RHBSSI today</span>
+    </div>
+  </div>
+
+  <div class="map-wrap" id="mapwrap">
+    <div class="map-inner" id="mapinner">
+      <div class="axis-line-h"></div>
+      <div class="axis-line-v"></div>
+      <div class="axis-label ax-left">Motorsports-centric identity</div>
+      <div class="axis-label ax-right">Motorsports as entry point only</div>
+      <div class="axis-label ax-top">Cross-departmental / ecosystem play</div>
+      <div class="axis-label ax-bottom">Single institute pivot</div>
+      <div class="tooltip" id="tooltip">
+        <div class="tt-name" id="tipname"></div>
+        <div class="tt-text" id="tiptext"></div>
+      </div>
+    </div>
+  </div>
+
+  <p class="hint" id="hint">Drag the red diamond to place RHBSSI's current position, then reveal the student proposals.</p>
+
+  <div class="controls" id="controls">
+    <button class="btn btn-primary" id="btnOne" onclick="revealOne()">Reveal next team</button>
+    <button class="btn" id="btnAll" onclick="revealAll()">Reveal all at once</button>
+    <span class="counter" id="counter"></span>
+    <button class="reset-btn" onclick="resetAll()">Reset</button>
+  </div>
+
+  <div class="axis-note">x = how central motorsports is as the end identity vs. a wedge into broader domains &nbsp;|&nbsp; y = whether the pivot is owned by RHBSSI alone or requires pulling in other departments and ecosystems</div>
+</div>
+
+<script>
+const COLORS=['#378ADD','#1D9E75','#D85A30','#7F77DD','#BA7517','#D4537E','#888780'];
+const GROUPS=['SSI 2pm','Cavs','Lucas Clay Kyndall Luke','Lakers','Clemson','UCLA','Celtics'];
+const TOOLTIPS=[
+  "Motorsports is the core identity — High Stress Human Machine Performance Lab built entirely around racing environments (heat, fatigue, G-force). RHBSSI leads, no explicit cross-department structure.",
+  "Motorsports is the full identity — build the world's only R1 motorsport human performance lab anchored by a racing simulator. NASCAR, Michelin, BMW partnerships. RHBSSI leads the pivot.",
+  "Motorsports is the entry wedge into a broader blue ocean of 'human performance under pressure.' Explicitly requires CU-ICAR, and envisions expansion into aviation and defense. Branded Clemson Method scales beyond racing.",
+  "Motorsports is the organizing theme but the model explicitly integrates Sports Science, CU-ICAR, Biomedical Engineering, and Marketing/Graphic Design. Hendrick Motorsports anchors the ecosystem. Broad cross-departmental build.",
+  "Motorsports barely features — focus is a data platform (Solid Orange Standard Lab) serving athletes and military. Cross-departmental by design: Athletics, Engineering, ROTC, research centers.",
+  "Motorsports is the launch wedge but the end goal is 'global leader in high-stress human-machine interface' spanning athletes, drivers, and pilots. Partnerships span NASCAR, Delta, American Airlines.",
+  "Motorsports is the primary identity but framed through a blue ocean lens (G-force, fatigue, heat stress). CU-ICAR is a key differentiator. Mostly RHBSSI-led with engineering collaboration implied."
+];
+const TEAM_POS=[
+  {x:20,y:28},{x:18,y:22},{x:68,y:62},{x:55,y:72},
+  {x:82,y:85},{x:72,y:68},{x:25,y:45}
+];
+
+let rhbssiPos={x:50,y:50};
+let dragging=false;
+let revealed=0;
+
+function buildTeamDots(){
+  const inner=document.getElementById('mapinner');
+  GROUPS.forEach((g,i)=>{
+    const el=document.createElement('div');
+    el.className='team-dot';
+    el.id='tdot'+i;
+    el.style.left=TEAM_POS[i].x+'%';
+    el.style.top=(100-TEAM_POS[i].y)+'%';
+    el.innerHTML=`<div style="display:flex;flex-direction:column;align-items:center">
+      <div class="dot-circle" style="background:${COLORS[i]}"></div>
+      <div class="dot-label" style="color:${COLORS[i]}">${g}</div>
+    </div>`;
+    el.addEventListener('mouseenter',e=>showTip(e,i));
+    el.addEventListener('mouseleave',hideTip);
+    inner.appendChild(el);
+  });
+}
+
+function buildRhbssiDot(){
+  const inner=document.getElementById('mapinner');
+  const el=document.createElement('div');
+  el.className='rhbssi-dot';
+  el.id='rhbssidot';
+  el.style.left=rhbssiPos.x+'%';
+  el.style.top=(100-rhbssiPos.y)+'%';
+  el.innerHTML=`<div style="display:flex;flex-direction:column;align-items:center">
+    <div class="diamond"></div>
+    <div class="rhbssi-label">RHBSSI today</div>
+  </div>`;
+  el.addEventListener('mousedown',startDrag);
+  el.addEventListener('touchstart',startDragTouch,{passive:false});
+  inner.appendChild(el);
+}
+
+function getMapRect(){return document.getElementById('mapinner').getBoundingClientRect();}
+function clamp(v,min,max){return Math.max(min,Math.min(max,v));}
+
+function startDrag(e){
+  e.preventDefault();dragging=true;
+  document.addEventListener('mousemove',onDrag);
+  document.addEventListener('mouseup',endDrag);
+}
+function startDragTouch(e){
+  e.preventDefault();dragging=true;
+  document.addEventListener('touchmove',onDragTouch,{passive:false});
+  document.addEventListener('touchend',endDrag);
+}
+function onDrag(e){
+  if(!dragging)return;
+  const rect=getMapRect();
+  rhbssiPos.x=clamp(((e.clientX-rect.left)/rect.width)*100,3,97);
+  rhbssiPos.y=clamp(100-((e.clientY-rect.top)/rect.height)*100,3,97);
+  updateDotPos();
+}
+function onDragTouch(e){
+  if(!dragging||!e.touches.length)return;
+  e.preventDefault();
+  const t=e.touches[0];
+  const rect=getMapRect();
+  rhbssiPos.x=clamp(((t.clientX-rect.left)/rect.width)*100,3,97);
+  rhbssiPos.y=clamp(100-((t.clientY-rect.top)/rect.height)*100,3,97);
+  updateDotPos();
+}
+function endDrag(){
+  dragging=false;
+  document.removeEventListener('mousemove',onDrag);
+  document.removeEventListener('mouseup',endDrag);
+  document.removeEventListener('touchmove',onDragTouch);
+  document.removeEventListener('touchend',endDrag);
+}
+function updateDotPos(){
+  const dot=document.getElementById('rhbssidot');
+  if(dot){dot.style.left=rhbssiPos.x+'%';dot.style.top=(100-rhbssiPos.y)+'%';}
+}
+
+function revealOne(){
+  if(revealed>=GROUPS.length)return;
+  showDot(revealed);revealed++;
+  updateCounter();updateButtons();
+}
+function revealAll(){
+  if(revealed>=GROUPS.length)return;
+  let i=revealed;
+  function next(){
+    if(i>=GROUPS.length)return;
+    showDot(i);revealed=i+1;
+    updateCounter();updateButtons();
+    i++;if(i<GROUPS.length)setTimeout(next,500);
+  }
+  next();
+}
+function showDot(i){
+  const dot=document.getElementById('tdot'+i);
+  if(dot)dot.classList.add('visible');
+  addLegendItem(i);
+}
+function addLegendItem(i){
+  const leg=document.getElementById('legend');
+  const el=document.createElement('div');
+  el.className='leg-item';el.id='legitem'+i;el.style.opacity='0';
+  el.innerHTML=`<div class="leg-dot" style="background:${COLORS[i]}"></div><span>${GROUPS[i]}</span>`;
+  leg.appendChild(el);
+  setTimeout(()=>{el.style.opacity='1';},50);
+}
+function updateCounter(){
+  const el=document.getElementById('counter');
+  if(revealed===0)el.textContent='';
+  else if(revealed<GROUPS.length)el.textContent=revealed+' of '+GROUPS.length+' revealed';
+  else el.textContent='All '+GROUPS.length+' teams revealed';
+}
+function updateButtons(){
+  const btnOne=document.getElementById('btnOne');
+  const btnAll=document.getElementById('btnAll');
+  const done=revealed>=GROUPS.length;
+  btnOne.disabled=done;btnAll.disabled=done;
+  if(done){
+    btnOne.textContent='All revealed';
+    document.getElementById('hint').textContent='Hover over any team dot to read their proposal summary.';
+  } else {
+    btnOne.textContent='Reveal next: '+GROUPS[revealed];
+  }
+}
+function resetAll(){
+  revealed=0;
+  GROUPS.forEach((_,i)=>{
+    const dot=document.getElementById('tdot'+i);
+    if(dot)dot.classList.remove('visible');
+    const leg=document.getElementById('legitem'+i);
+    if(leg)leg.remove();
+  });
+  document.getElementById('counter').textContent='';
+  document.getElementById('btnOne').disabled=false;
+  document.getElementById('btnOne').textContent='Reveal next team';
+  document.getElementById('btnAll').disabled=false;
+  document.getElementById('hint').textContent="Drag the red diamond to place RHBSSI's current position, then reveal the student proposals.";
+}
+function showTip(e,i){
+  const tip=document.getElementById('tooltip');
+  const inner=document.getElementById('mapinner');
+  document.getElementById('tipname').textContent=GROUPS[i];
+  document.getElementById('tipname').style.color=COLORS[i];
+  document.getElementById('tiptext').textContent=TOOLTIPS[i];
+  const rect=inner.getBoundingClientRect();
+  const dwRect=e.currentTarget.getBoundingClientRect();
+  let left=(dwRect.left-rect.left)+20;
+  let top=(dwRect.top-rect.top)-10;
+  if(left+240>rect.width-10)left=(dwRect.left-rect.left)-250;
+  if(top<5)top=5;
+  tip.style.left=left+'px';tip.style.top=top+'px';tip.style.display='block';
+}
+function hideTip(){document.getElementById('tooltip').style.display='none';}
+
+buildTeamDots();
+buildRhbssiDot();
+updateButtons();
+</script>
+</body>
+</html>
